@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}{{ event.name }} — FightLab{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 1.5rem;">
+    <a href="/events" class="secondary" style="text-decoration: none;">← Назад к списку турниров</a>
+</div>
+
+<article style="background: linear-gradient(135deg, #1e293b, #0f172a); border: 1px solid #334155; margin-bottom: 2rem;">
+    <h1 style="margin-bottom: 0.5rem; color: #f8fafc;">🏆 {{ event.name }}</h1>
+    <p style="color: #94a3b8; margin-bottom: 0;">
+        📅 <strong>Дата:</strong> {{ event.date or "Не указана" }} &nbsp;|&nbsp;
+        📍 <strong>Локация:</strong> {{ event.location or "Не указана" }}
+    </p>
+</article>
+
+<h3>🥊 Кард турнира ({{ fights|length }} боев)</h3>
+
+{% if fights %}
+<figure>
+    <table role="grid">
+        <thead>
+            <tr>
+                <th>Боец 1</th>
+                <th style="text-align: center;">VS</th>
+                <th>Боец 2</th>
+                <th>Весовая категория</th>
+                <th>Метод</th>
+                <th style="text-align: center;">Раунд</th>
+                <th style="text-align: center;">Время</th>
+                <th style="text-align: center;">Статистика</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in fights %}
+            <tr>
+                <!-- Боец 1 -->
+                <td>
+                    <a href="/fighter/{{ item.fighter1_id }}" style="font-weight: bold; text-decoration: none;">
+                        {{ item.fighter1_name }}
+                    </a>
+                    {% if item.winner_id == item.fighter1_id %}
+                        <span style="background: #16a34a; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.7rem; margin-left: 6px;">WIN</span>
+                    {% endif %}
+                </td>
+
+                <td style="text-align: center; color: #64748b; font-weight: bold;">VS</td>
+
+                <!-- Боец 2 -->
+                <td>
+                    <a href="/fighter/{{ item.fighter2_id }}" style="font-weight: bold; text-decoration: none;">
+                        {{ item.fighter2_name }}
+                    </a>
+                    {% if item.winner_id == item.fighter2_id %}
+                        <span style="background: #16a34a; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.7rem; margin-left: 6px;">WIN</span>
+                    {% endif %}
+                </td>
+
+                <td>{{ item.weight_class }}</td>
+                <td><small>{{ item.method }}</small></td>
+                <td style="text-align: center;">{{ item.round }}</td>
+                <td style="text-align: center;">{{ item.time }}</td>
+
+                <!-- КНОПКА ПЕРЕХОДА К РАЗБОРУ БОЯ -->
+                <td style="text-align: center;">
+                    <a href="/fight/{{ item.fight_id }}" role="button" class="outline" style="padding: 4px 10px; font-size: 0.8rem; white-space: nowrap;">
+                        📊 Разбор
+                    </a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</figure>
+{% else %}
+<article>
+    <p>Бои для этого турнира еще не загружены.</p>
+</article>
+{% endif %}
+{% endblock %}

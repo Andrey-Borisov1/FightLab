@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+
+{% block title %}Бойцы UFC — FightLab{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+    <h2 style="margin-bottom: 0;">Список бойцов UFC</h2>
+    <small id="fighters-counter">Показано бойцов: {{ fighters | length }}</small>
+</div>
+
+<!-- Карточка поиска и фильтрации -->
+<article class="card" style="margin-bottom: 30px;">
+    <form id="filter-form" action="/" method="get" style="margin-bottom: 0;">
+        
+        <!-- Главная видимая строка: только Имя бойца -->
+        <label for="search-input"><strong>Быстрый поиск по имени:</strong></label>
+        <input
+            type="search"
+            id="search-input"
+            name="name"
+            placeholder="Введите имя бойца (например: Ciryl Gane, Volkov, Jones)..."
+            value="{{ search_name }}"
+            autocomplete="off"
+        >
+
+        <!-- Скрытая шторка с расширенными параметрами -->
+        <details {% if has_advanced %}open{% endif %} style="margin-bottom: 15px;">
+            <summary role="button" class="secondary outline" style="margin-bottom: 15px;">
+                ⋯ Дополнительные параметры (стойка, вес, рост, рич, дата рождения)
+            </summary>
+
+            <!-- Ряд 1: Стойка, Вес, Размах рук -->
+            <div class="grid">
+                <div>
+                    <label for="stance-select">Боевая стойка:</label>
+                    <select id="stance-select" name="stance">
+                        <option value="" {% if not selected_stance %}selected{% endif %}>Все стойки</option>
+                        <option value="Orthodox" {% if selected_stance == 'Orthodox' %}selected{% endif %}>Orthodox (Правша)</option>
+                        <option value="Southpaw" {% if selected_stance == 'Southpaw' %}selected{% endif %}>Southpaw (Левша)</option>
+                        <option value="Switch" {% if selected_stance == 'Switch' %}selected{% endif %}>Switch (Сменная)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="weight-input">Вес (в фунтах / lbs):</label>
+                    <input
+                        type="number"
+                        id="weight-input"
+                        name="weight"
+                        placeholder="Например: 155, 170, 205"
+                        value="{{ weight }}"
+                    >
+                </div>
+
+                <div>
+                    <label for="reach-input">Размах рук (дюймы):</label>
+                    <input
+                        type="number"
+                        step="0.5"
+                        id="reach-input"
+                        name="reach"
+                        placeholder="Например: 81"
+                        value="{{ reach }}"
+                    >
+                </div>
+            </div>
+
+            <!-- Ряд 2: Рост (От / До) и Дата рождения -->
+            <div class="grid">
+                <div>
+                    <label for="min-height-input">Мин. рост (см):</label>
+                    <input
+                        type="number"
+                        step="0.1"
+                        id="min-height-input"
+                        name="min_height"
+                        placeholder="От (например: 175)"
+                        value="{{ min_height }}"
+                    >
+                </div>
+
+                <div>
+                    <label for="max-height-input">Макс. рост (см):</label>
+                    <input
+                        type="number"
+                        step="0.1"
+                        id="max-height-input"
+                        name="max_height"
+                        placeholder="До (например: 195)"
+                        value="{{ max_height }}"
+                    >
+                </div>
+
+                <div>
+                    <label for="dob-input">Год или месяц рождения:</label>
+                    <input
+                        type="text"
+                        id="dob-input"
+                        name="dob"
+                        placeholder="Например: 1990 или Apr"
+                        value="{{ dob }}"
+                    >
+                </div>
+            </div>
+        </details>
+
+        <!-- Кнопки отправки и сброса -->
+        <div class="grid">
+            <button type="submit" style="margin-bottom: 0;">🔍 Применить фильтры</button>
+            <a href="/" role="button" class="secondary outline" style="margin-bottom: 0;">Сбросить всё</a>
+        </div>
+    </form>
+</article>
+
+<!-- Сетка карточек бойцов -->
+{% if fighters %}
+<div class="grid-cards" id="fighters-grid">
+    {% for fighter in fighters %}
+    <article
+        class="card fighter-card"
+        data-name="{{ fighter.name | lower }}"
+        data-stance="{{ (fighter.stance or '') | lower }}"
+    >
+        <h3>{{ fighter.name }}</h3>
+        <p><strong>Стойка:</strong> {{ fighter.stance or 'Не указана' }}</p>
+        <p><strong>Вес:</strong> {{ fighter.weight or '-' }}</p>
+        <p><strong>Рост:</strong> {{ fighter.height or '-' }} см</p>
+        <p><strong>Размах рук:</strong> {{ fighter.reach or '-' }}</p>
+        <a href="/fighter/{{ fighter.id }}" role="button" class="secondary" style="width: 100%;">Посмотреть аналитику</a>
+    </article>
+    {% endfor %}
+</div>
+
+<p id="no-live-results" style="display: none; text-align: center; opacity: 0.7; margin-top: 20px;">
+    На текущей странице совпадений нет. Нажмите <strong>«Применить фильтры»</strong> для поиска по всей базе PostgreSQL.
+</p>
+{% else %}
+<article class="card" style="text-align: center;">
+    <p style="margin-bottom: 15px;">По заданным параметрам бойцов в базе не найдено.</p>
+    <a href="/" role="button" class="outline">Сбросить фильтры</a>
+</article>
+{% endif %}
+
+<!-- Живой поиск + очистка пустых GET-параметров перед отправкой -->
+<script>
+    const searchInput = document.getElementById('search-input');
+    const stanceSelect = document.getElementById('stance-select');
+    const filterForm = document.getElementById('filter-form');
+    const cards = document.querySelectorAll('.fighter-card');
+    const counter = document.getElementById('fighters-counter');
+    const noResultsMsg = document.getElementById('no-live-results');
+
+    function filterCardsLive() {
+        const query = searchInput.value.trim().toLowerCase();
+        const stance = stanceSelect.value.trim().toLowerCase();
+        let visibleCount = 0;
+
+        cards.forEach(card => {
+            const cardName = card.getAttribute('data-name') || '';
+            const cardStance = card.getAttribute('data-stance') || '';
+
+            const matchesName = cardName.includes(query);
+            const matchesStance = !stance || cardStance === stance;
+
+            if (matchesName && matchesStance) {
+                card.style.display = '';
+                visibleCount++;
+            } else {
+                card.style.display = 'none';
+            }
+        });
+
+        if (counter) {
+            counter.textContent = 'Показано бойцов: ' + visibleCount;
+        }
+        if (noResultsMsg) {
+            noResultsMsg.style.display = (visibleCount === 0 && cards.length > 0) ? 'block' : 'none';
+        }
+    }
+
+    if (searchInput && stanceSelect) {
+        searchInput.addEventListener('input', filterCardsLive);
+        stanceSelect.addEventListener('change', filterCardsLive);
+    }
+
+    // Не отправляем пустые поля в URL, чтобы адресная строка была чистой (например, /?name=Gane вместо /?name=Gane&weight=&reach=)
+    if (filterForm) {
+        filterForm.addEventListener('submit', function () {
+            const inputs = filterForm.querySelectorAll('input, select');
+            inputs.forEach(input => {
+                if (!input.value.trim()) {
+                    input.disabled = true;
+                }
+            });
+        });
+    }
+</script>
+{% endblock %}

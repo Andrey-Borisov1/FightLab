@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}FightLab — UFC Analytics{% endblock %}</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@1/css/pico.min.css">
+    <style>
+        .container { max-width: 1100px; margin-top: 10px; }
+        .header-logo { text-align: center; margin-bottom: 10px; }
+        .header-logo strong { font-size: 2.8rem; color: #e53935; letter-spacing: 1px; }
+        nav ul { justify-content: center; width: 100%; gap: 30px; flex-wrap: wrap; }
+        nav a { font-size: 1.1rem; font-weight: 500; }
+        .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
+        .card { padding: 20px; border-radius: 8px; border: 1px solid #333; }
+    </style>
+</head>
+<body>
+    <header class="container">
+        <div class="header-logo">
+            <strong>🥊 FightLab</strong>
+        </div>
+        <nav>
+            <ul>
+                <li><a href="/">🥋 Все бойцы</a></li>
+                <li><a href="/events">📅 Турниры</a></li>
+                <li><a href="/leaderboards">🏆 Лидерборды</a></li>
+                <li><a href="/records">🔥 Рекорды боев</a></li>
+                <li><a href="/predict-page">🥊 Спрогнозировать бой</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="container">
+        {% block content %}
+        {% endblock %}
+    </main>
+</body>
+</html>

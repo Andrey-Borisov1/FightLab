@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Лидерборды и рекорды UFC — FightLab{% endblock %}
+
+{% block content %}
+<h2>🏆 Лидерборды и рекорды FightLab</h2>
+<p>Топ-10 бойцов по ключевым показателям на основе детальной пораундовой статистики в базе данных.</p>
+
+<!-- Верхний ряд: Ударники и Борцы в 2 колонки -->
+<div class="grid">
+    <!-- Левая колонка: Лучшие ударники -->
+    <article class="card">
+        <h3>💥 Топ ударников</h3>
+        <small>По количеству точных акцентированных ударов</small>
+        <hr>
+
+        {% if strikers %}
+        <figure>
+            <table role="grid">
+                <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col">Боец</th>
+                        <th scope="col">Точных ударов</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in strikers %}
+                    <tr>
+                        <td>
+                            {% if loop.index == 1 %}🥇
+                            {% elif loop.index == 2 %}🥈
+                            {% elif loop.index == 3 %}🥉
+                            {% else %}{{ loop.index }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="/fighter/{{ s.fighter_id or s.id }}">
+                                <strong>{{ s.fighter_name or s.name }}</strong>
+                            </a>
+                        </td>
+                        <td>
+                            <mark>{{ s.total_sig_strikes or s.sig_str_landed or s.total_strikes }}</mark>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </figure>
+        {% else %}
+        <p>Статистика ударников еще загружается...</p>
+        {% endif %}
+    </article>
+
+    <!-- Правая колонка: Лучшие грэпплеры -->
+    <article class="card">
+        <h3>🤼 Топ борцов и грэпплеров</h3>
+        <small>По успешным тейкдаунам и контролю в партере</small>
+        <hr>
+
+        {% if grapplers %}
+        <figure>
+            <table role="grid">
+                <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col">Боец</th>
+                        <th scope="col">Тейкдауны / Контроль</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for g in grapplers %}
+                    <tr>
+                        <td>
+                            {% if loop.index == 1 %}🥇
+                            {% elif loop.index == 2 %}🥈
+                            {% elif loop.index == 3 %}🥉
+                            {% else %}{{ loop.index }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="/fighter/{{ g.fighter_id or g.id }}">
+                                <strong>{{ g.fighter_name or g.name }}</strong>
+                            </a>
+                        </td>
+                        <td>
+                            <mark>{{ g.total_takedowns or g.td_landed or 0 }} TD</mark>
+                            {% if g.total_ctrl_sec or g.ctrl_sec %}
+                                <small>({{ g.total_ctrl_sec or g.ctrl_sec }} сек)</small>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </figure>
+        {% else %}
+        <p>Статистика грэпплеров еще загружается...</p>
+        {% endif %}
+    </article>
+</div>
+
+<!-- Нижний блок на всю ширину: Самые быстрые финиши -->
+<article class="card" style="margin-top: 30px;">
+    <h3>⚡ Самые быстрые финиши (Нокауты и Сабмишены)</h3>
+    <small>Бои, завершившиеся досрочно за минимальное время</small>
+    <hr>
+
+    {% if finishes %}
+    <figure>
+        <table role="grid">
+            <thead>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Победитель</th>
+                    <th scope="col">Метод победы</th>
+                    <th scope="col">Раунд</th>
+                    <th scope="col">Время</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in finishes %}
+                <tr>
+                    <td>
+                        {% if loop.index == 1 %}🥇
+                        {% elif loop.index == 2 %}🥈
+                        {% elif loop.index == 3 %}🥉
+                        {% else %}{{ loop.index }}
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if f.winner_id or f.fighter_id %}
+                        <a href="/fighter/{{ f.winner_id or f.fighter_id }}">
+                            <strong>{{ f.winner_name or f.fighter_name or f.name }}</strong>
+                        </a>
+                        {% else %}
+                        <strong>{{ f.winner_name or f.fighter_name or 'Боец UFC' }}</strong>
+                        {% endif %}
+                    </td>
+                    <td>{{ f.method or 'KO/TKO' }}</td>
+                    <td>{{ f.round or 1 }}</td>
+                    <td><mark>{{ f.time or '-' }}</mark></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </figure>
+    {% else %}
+    <p>В базе пока нет данных о досрочных финишах.</p>
+    {% endif %}
+</article>
+{% endblock %}

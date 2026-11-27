@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+
+{% block title %}{{ f1.name }} vs {{ f2.name }} — Разбор боя | FightLab{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    {% if event %}
+        <a href="/event/{{ event.id }}" role="button" class="outline" style="margin-bottom: 0;">← К карду {{ event.name }}</a>
+    {% else %}
+        <a href="/events" role="button" class="outline" style="margin-bottom: 0;">← К турнирам</a>
+    {% endif %}
+    <a href="/predict-page?f1_id={{ f1.id }}&f2_id={{ f2.id }}" role="button" class="secondary outline" style="margin-bottom: 0;">
+        🔮 Симуляция реванша
+    </a>
+</div>
+
+<!-- Главное табло боя -->
+<article class="card" style="margin-bottom: 30px; text-align: center;">
+    {% if event %}
+        <small style="opacity: 0.75; display: block; margin-bottom: 5px;">{{ event.name }} • {{ event.date }}</small>
+    {% endif %}
+    <mark style="display: inline-block; margin-bottom: 20px;">{{ fight.weight_class or 'Поединок UFC' }}</mark>
+
+    <div class="grid" style="align-items: center; margin-bottom: 20px;">
+        <!-- Красный угол -->
+        <div style="background: rgba(229, 57, 53, 0.1); padding: 20px; border-radius: 8px; border: 1px solid rgba(229, 57, 53, 0.4);">
+            {% if fight.winner_id == f1.id %}
+                <span style="background-color: #2e7d32; color: #fff; padding: 3px 10px; border-radius: 4px; font-weight: bold; font-size: 0.8rem;">🏆 ПОБЕДИТЕЛЬ</span>
+            {% endif %}
+            <h3 style="margin-top: 8px; margin-bottom: 0;">
+                <a href="/fighter/{{ f1.id }}" style="color: #e53935;">🔴 {{ f1.name }}</a>
+            </h3>
+        </div>
+
+        <!-- Синий угол -->
+        <div style="background: rgba(33, 150, 243, 0.1); padding: 20px; border-radius: 8px; border: 1px solid rgba(33, 150, 243, 0.4);">
+            {% if fight.winner_id == f2.id %}
+                <span style="background-color: #2e7d32; color: #fff; padding: 3px 10px; border-radius: 4px; font-weight: bold; font-size: 0.8rem;">🏆 ПОБЕДИТЕЛЬ</span>
+            {% endif %}
+            <h3 style="margin-top: 8px; margin-bottom: 0;">
+                <a href="/fighter/{{ f2.id }}" style="color: #2196f3;">🔵 {{ f2.name }}</a>
+            </h3>
+        </div>
+    </div>
+
+    <hr>
+
+    <div class="grid" style="margin-top: 15px;">
+        <p style="margin-bottom: 0;">💥 <strong>Метод:</strong> {{ fight.method or '-' }}</p>
+        <p style="margin-bottom: 0;">⏱ <strong>Раунд финиша:</strong> {{ fight.round or '-' }}</p>
+        <p style="margin-bottom: 0;">⌛ <strong>Время:</strong> {{ fight.time or '-' }}</p>
+    </div>
+</article>
+
+{% if rounds %}
+<!-- Верхний аналитический ряд: Итого за бой (Totals) + График ударов по раундам -->
+<div class="grid" style="margin-bottom: 30px;">
+
+    <!-- 1. Таблица: Суммарная статистика за весь бой (Totals) -->
+    <article class="card">
+        <h3 style="text-align: center;">📊 Итого за весь бой (Totals)</h3>
+        <figure style="margin-bottom: 0;">
+            <table role="grid">
+                <thead>
+                    <tr>
+                        <th scope="col" style="text-align: center; color: #e53935;">🔴 {{ f1.name }}</th>
+                        <th scope="col" style="text-align: center;">Показатель</th>
+                        <th scope="col" style="text-align: center; color: #2196f3;">🔵 {{ f2.name }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="text-align: center;">
+                            {% if totals.f1_kd > totals.f2_kd %}<mark>{{ totals.f1_kd }} ▲</mark>{% else %}{{ totals.f1_kd }}{% endif %}
+                        </td>
+                        <td style="text-align: center;"><strong>Нокдауны (KD)</strong></td>
+                        <td style="text-align: center;">
+                            {% if totals.f2_kd > totals.f1_kd %}<mark>▲ {{ totals.f2_kd }}</mark>{% else %}{{ totals.f2_kd }}{% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: center;">
+                            <strong>{{ totals.f1_sig_l }} из {{ totals.f1_sig_a }}</strong> ({{ totals.f1_sig_pct }}%)
+                        </td>
+                        <td style="text-align: center;">💥 Акцент. удары</td>
+                        <td style="text-align: center;">
+                            <strong>{{ totals.f2_sig_l }} из {{ totals.f2_sig_a }}</strong> ({{ totals.f2_sig_pct }}%)
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: center;">{{ totals.f1_tot_l }} из {{ totals.f1_tot_a }}</td>
+                        <td style="text-align: center;">👊 Всего ударов</td>
+                        <td style="text-align: center;">{{ totals.f2_tot_l }} из {{ totals.f2_tot_a }}</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: center;">{{ totals.f1_td_l }} из {{ totals.f1_td_a }}</td>
+                        <td style="text-align: center;">🤼 Тейкдауны</td>
+                        <td style="text-align: center;">{{ totals.f2_td_l }} из {{ totals.f2_td_a }}</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: center;">{{ totals.f1_sub }}</td>
+                        <td style="text-align: center;">🔒 Попытки сабмишена</td>
+                        <td style="text-align: center;">{{ totals.f2_sub }}</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: center;"><strong>{{ totals.f1_ctrl_str }}</strong></td>
+                        <td style="text-align: center;">⏱ Время контроля</td>
+                        <td style="text-align: center;"><strong>{{ totals.f2_ctrl_str }}</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+        </figure>
+    </article>
+
+    <!-- 2. График: Динамика акцентированных ударов по раундам -->
+    <article class="card">
+        <h3 style="text-align: center;">📈 Темп боя по раундам (Точные удары)</h3>
+        <canvas
+            id="roundsStrikeChart"
+            data-labels="{{ chart_labels }}"
+            data-f1-name="{{ f1.name }}"
+            data-f2-name="{{ f2.name }}"
+            data-f1-sig="{{ chart_f1_sig }}"
+            data-f2-sig="{{ chart_f2_sig }}"
+        ></canvas>
+    </article>
+</div>
+
+<!-- Детальная разбивка по каждому раунду -->
+<h3>⏱ Статистика по раундам ({{ rounds | length }})</h3>
+
+{% for r in rounds %}
+<article class="card" style="margin-bottom: 20px;">
+    <h4 style="text-align: center; margin-bottom: 15px;">Раунд {{ r.round_num }}</h4>
+    <figure style="margin-bottom: 0;">
+        <table role="grid">
+            <thead>
+                <tr>
+                    <th scope="col" style="text-align: center; width: 35%; color: #e53935;">🔴 {{ f1.name }}</th>
+                    <th scope="col" style="text-align: center; width: 30%;">Действие</th>
+                    <th scope="col" style="text-align: center; width: 35%; color: #2196f3;">🔵 {{ f2.name }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td style="text-align: center;">{{ r.f1_kd }}</td>
+                    <td style="text-align: center;">Нокдауны (KD)</td>
+                    <td style="text-align: center;">{{ r.f2_kd }}</td>
+                </tr>
+                <tr>
+                    <td style="text-align: center;">
+                        {% if r.f1_sig_l > r.f2_sig_l %}
+                            <span style="color: #4caf50; font-weight: bold;">{{ r.f1_sig_l }} из {{ r.f1_sig_a }} ▲</span>
+                        {% else %}
+                            {{ r.f1_sig_l }} из {{ r.f1_sig_a }}
+                        {% endif %}
+                    </td>
+                    <td style="text-align: center;"><strong>Акцент. удары</strong></td>
+                    <td style="text-align: center;">
+                        {% if r.f2_sig_l > r.f1_sig_l %}
+                            <span style="color: #4caf50; font-weight: bold;">▲ {{ r.f2_sig_l }} из {{ r.f2_sig_a }}</span>
+                        {% else %}
+                            {{ r.f2_sig_l }} из {{ r.f2_sig_a }}
+                        {% endif %}
+                    </td>
+                </tr>
+                <tr>
+                    <td style="text-align: center;">{{ r.f1_tot_l }} из {{ r.f1_tot_a }}</td>
+                    <td style="text-align: center;">Всего ударов</td>
+                    <td style="text-align: center;">{{ r.f2_tot_l }} из {{ r.f2_tot_a }}</td>
+                </tr>
+                <tr>
+                    <td style="text-align: center;">
+                        {% if r.f1_td_l > r.f2_td_l %}
+                            <span style="color: #4caf50; font-weight: bold;">{{ r.f1_td_l }} из {{ r.f1_td_a }} ▲</span>
+                        {% else %}
+                            {{ r.f1_td_l }} из {{ r.f1_td_a }}
+                        {% endif %}
+                    </td>
+                    <td style="text-align: center;">Тейкдауны</td>
+                    <td style="text-align: center;">
+                        {% if r.f2_td_l > r.f1_td_l %}
+                            <span style="color: #4caf50; font-weight: bold;">▲ {{ r.f2_td_l }} из {{ r.f2_td_a }}</span>
+                        {% else %}
+                            {{ r.f2_td_l }} из {{ r.f2_td_a }}
+                        {% endif %}
+                    </td>
+                </tr>
+                <tr>
+                    <td style="text-align: center;">{{ r.f1_sub }}</td>
+                    <td style="text-align: center;">Попытки сабмишена</td>
+                    <td style="text-align: center;">{{ r.f2_sub }}</td>
+                </tr>
+                <tr>
+                    <td style="text-align: center;">
+                        {% if r.f1_ctrl_sec > r.f2_ctrl_sec %}
+                            <span style="color: #4caf50; font-weight: bold;">{{ r.f1_ctrl_str }} ▲</span>
+                        {% else %}
+                            {{ r.f1_ctrl_str }}
+                        {% endif %}
+                    </td>
+                    <td style="text-align: center;">Время контроля</td>
+                    <td style="text-align: center;">
+                        {% if r.f2_ctrl_sec > r.f1_ctrl_sec %}
+                            <span style="color: #4caf50; font-weight: bold;">▲ {{ r.f2_ctrl_str }}</span>
+                        {% else %}
+                            {{ r.f2_ctrl_str }}
+                        {% endif %}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </figure>
+</article>
+{% endfor %}
+
+{% else %}
+<article class="card" style="text-align: center;">
+    <p style="margin-bottom: 0;">Пораундовая статистика для этого поединка еще не загружена в базу данных.</p>
+</article>
+{% endif %}
+
+<!-- Скрипт отрисовки графика ударов по раундам -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const strikeCanvas = document.getElementById('roundsStrikeChart');
+    if (strikeCanvas) {
+        const d = strikeCanvas.dataset;
+        const labels = d.labels ? d.labels.split(',') : [];
+        const f1Data = d.f1Sig ? d.f1Sig.split(',').map(Number) : [];
+        const f2Data = d.f2Sig ? d.f2Sig.split(',').map(Number) : [];
+
+        new Chart(strikeCanvas, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: '🔴 ' + (d.f1Name || 'Боец 1'),
+                        data: f1Data,
+                        backgroundColor: 'rgba(229, 57, 53, 0.75)',
+                        borderColor: '#e53935',
+                        borderWidth: 1
+                    },
+                    {
+                        label: '🔵 ' + (d.f2Name || 'Боец 2'),
+                        data: f2Data,
+                        backgroundColor: 'rgba(33, 150, 243, 0.75)',
+                        borderColor: '#2196f3',
+                        borderWidth: 1
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(150, 150, 150, 0.2)' }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

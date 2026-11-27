@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Турниры UFC — FightLab{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+    <h2 style="margin-bottom: 0;">📅 Прошедшие турниры UFC</h2>
+    <small id="events-counter">Всего турниров в базе: {{ events | length }}</small>
+</div>
+
+<!-- Живой поиск по турнирам -->
+<article class="card" style="margin-bottom: 30px;">
+    <label for="event-search"><strong>Быстрый поиск турнира или города:</strong></label>
+    <input
+        type="search"
+        id="event-search"
+        placeholder="Например: UFC 334, Las Vegas, Gane..."
+        autocomplete="off"
+        style="margin-bottom: 0;"
+    >
+</article>
+
+{% if events %}
+<div class="grid-cards" id="events-grid" style="grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));">
+    {% for event in events %}
+    <article
+        class="card event-card"
+        data-title="{{ (event.name ~ ' ' ~ (event.location or '') ~ ' ' ~ (event.date or '')) | lower }}"
+        style="display: flex; flex-direction: column; justify-content: space-between;"
+    >
+        <div>
+            <h3 style="margin-bottom: 10px;">{{ event.name }}</h3>
+            <p style="margin-bottom: 6px;">📆 <strong>Дата:</strong> {{ event.date or 'Не указана' }}</p>
+            <p style="margin-bottom: 20px;">📍 <strong>Локация:</strong> {{ event.location or 'Не указана' }}</p>
+        </div>
+        <a href="/event/{{ event.id }}" role="button" class="secondary" style="width: 100%;">
+            Посмотреть кард боев →
+        </a>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<article class="card" style="text-align: center;">
+    <p style="margin-bottom: 0;">В базе пока нет загруженных турниров. Подождите завершения работы парсера.</p>
+</article>
+{% endif %}
+
+<script>
+    const eventSearch = document.getElementById('event-search');
+    const eventCards = document.querySelectorAll('.event-card');
+    const eventsCounter = document.getElementById('events-counter');
+
+    if (eventSearch) {
+        eventSearch.addEventListener('input', function () {
+            const q = eventSearch.value.trim().toLowerCase();
+            let count = 0;
+            eventCards.forEach(card => {
+                const text = card.getAttribute('data-title') || '';
+                if (text.includes(q)) {
+                    card.style.display = 'flex';
+                    count++;
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+            if (eventsCounter) {
+                eventsCounter.textContent = 'Найдено турниров: ' + count;
+            }
+        });
+    }
+</script>
+{% endblock %}

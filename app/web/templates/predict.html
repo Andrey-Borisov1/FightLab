@@ -1,0 +1,411 @@
+{% extends "base.html" %}
+
+{% block title %}Прогноз боя — FightLab{% endblock %}
+
+{% block content %}
+<style>
+    .tug-bar-container {
+        display: flex;
+        width: 100%;
+        height: 30px;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #1e293b;
+        margin: 12px 0 24px 0;
+        border: 1px solid #334155;
+    }
+    .tug-left {
+        background: linear-gradient(90deg, #dc2626, #ef4444);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        padding-left: 12px;
+        font-weight: bold;
+        font-size: 0.85rem;
+        transition: width 0.5s ease;
+    }
+    .tug-right {
+        background: linear-gradient(90deg, #3b82f6, #2563eb);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding-right: 12px;
+        font-weight: bold;
+        font-size: 0.85rem;
+        transition: width 0.5s ease;
+    }
+    .badge-win {
+        background: #16a34a;
+        color: #fff;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 0.78rem;
+        font-weight: bold;
+    }
+    .badge-loss {
+        background: #dc2626;
+        color: #fff;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 0.78rem;
+        font-weight: bold;
+    }
+    .badge-nc {
+        background: #64748b;
+        color: #fff;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 0.78rem;
+        font-weight: bold;
+    }
+    .adv-red {
+        color: #ef4444;
+        font-weight: bold;
+    }
+    .adv-blue {
+        color: #3b82f6;
+        font-weight: bold;
+    }
+</style>
+
+<h2>🥊 Предиктор боев (Matchup Predictor)</h2>
+<p>Выберите двух бойцов для расчета вероятности победы, сравнения навыков и анализа общих соперников.</p>
+
+<article>
+    <form method="get" action="/predict-page">
+        <div class="grid">
+            <div>
+                <label for="f1_id">🔴 Красный угол (Боец 1)</label>
+                <select name="f1_id" id="f1_id" required>
+                    <option value="">— Выберите бойца —</option>
+                    {% for f in fighters %}
+                    <option value="{{ f.id }}" {% if f1_id == f.id %}selected{% endif %}>
+                        {{ f.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="f2_id">🔵 Синий угол (Боец 2)</label>
+                <select name="f2_id" id="f2_id" required>
+                    <option value="">— Выберите бойца —</option>
+                    {% for f in fighters %}
+                    <option value="{{ f.id }}" {% if f2_id == f.id %}selected{% endif %}>
+                        {{ f.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <button type="submit">⚡ Рассчитать прогноз</button>
+    </form>
+</article>
+
+{% if error %}
+<article style="border-left: 4px solid #ef4444;">
+    <strong>⚠️ Ошибка:</strong> {{ error }}
+</article>
+{% endif %}
+
+{% if prediction %}
+<!-- БЛОК 1: ВЕРОЯТНОСТЬ ПОБЕДЫ И TUG-OF-WAR БАР -->
+<article>
+    <h3 style="text-align: center; margin-bottom: 8px;">
+        🔴 {{ prediction.fighter1_name }} vs {{ prediction.fighter2_name }} 🔵
+    </h3>
+
+    <div class="tug-bar-container"
+         id="probBar"
+         data-f1-prob="{{ prediction.fighter1_win_prob }}"
+         data-f2-prob="{{ prediction.fighter2_win_prob }}">
+        <div class="tug-left" id="probLeft">{{ prediction.fighter1_win_prob }}%</div>
+        <div class="tug-right" id="probRight">{{ prediction.fighter2_win_prob }}%</div>
+    </div>
+
+    <div class="grid">
+        <div>
+            <p>
+                <strong>🏆 Фаворит:</strong>
+                <mark>
+                    {% if prediction.fighter1_win_prob > prediction.fighter2_win_prob %}
+                        {{ prediction.fighter1_name }} ({{ prediction.fighter1_win_prob }}%)
+                    {% elif prediction.fighter2_win_prob > prediction.fighter1_win_prob %}
+                        {{ prediction.fighter2_name }} ({{ prediction.fighter2_win_prob }}%)
+                    {% else %}
+                        Равные шансы (50% / 50%)
+                    {% endif %}
+                </mark>
+            </p>
+            <p><strong>🎯 Ожидаемый исход:</strong> {{ prediction.predicted_method }}</p>
+            <p><strong>🔥 Индекс зрелищности:</strong> {{ prediction.excitement_score }} / 10</p>
+        </div>
+        <div>
+            <strong>🔑 Ключевые факторы боя:</strong>
+            <ul style="margin-top: 8px;">
+                {% for factor in prediction.key_factors %}
+                <li>{{ factor }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</article>
+
+<!-- БЛОК 2: ДВОЙНОЙ РАДАР И TALE OF THE TAPE -->
+{% if f1_rating and f2_rating %}
+<div class="grid">
+    <article>
+        <h4 style="text-align: center;">🕸 Наложение навыков</h4>
+        <div style="max-width: 360px; margin: 0 auto;">
+            <canvas id="matchupRadarChart"
+                    data-f1-name="{{ prediction.fighter1_name }}"
+                    data-f2-name="{{ prediction.fighter2_name }}"
+                    data-f1-str="{{ f1_rating.striking }}"
+                    data-f1-grp="{{ f1_rating.grappling }}"
+                    data-f1-pwr="{{ f1_rating.power }}"
+                    data-f1-def="{{ f1_rating.defense }}"
+                    data-f1-stm="{{ f1_rating.stamina }}"
+                    data-f2-str="{{ f2_rating.striking }}"
+                    data-f2-grp="{{ f2_rating.grappling }}"
+                    data-f2-pwr="{{ f2_rating.power }}"
+                    data-f2-def="{{ f2_rating.defense }}"
+                    data-f2-stm="{{ f2_rating.stamina }}">
+            </canvas>
+        </div>
+    </article>
+
+    <article>
+        <h4 style="text-align: center;">📏 Tale of the Tape</h4>
+        <figure>
+            <table role="grid">
+                <thead>
+                    <tr>
+                        <th style="text-align: center;">🔴 {{ prediction.fighter1_name }}</th>
+                        <th style="text-align: center;">Показатель</th>
+                        <th style="text-align: center;">🔵 {{ prediction.fighter2_name }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="text-align: center;" class="{% if f1_rating.overall > f2_rating.overall %}adv-red{% endif %}">{{ f1_rating.overall }}</td>
+                        <td style="text-align: center;"><strong>Overall</strong></td>
+                        <td style="text-align: center;" class="{% if f2_rating.overall > f1_rating.overall %}adv-blue{% endif %}">{{ f2_rating.overall }}</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: center;" class="{% if f1_rating.striking > f2_rating.striking %}adv-red{% endif %}">{{ f1_rating.striking }}</td>
+                        <td style="text-align: center;">Ударка 💥</td>
+                        <td style="text-align: center;" class="{% if f2_rating.striking > f1_rating.striking %}adv-blue{% endif %}">{{ f2_rating.striking }}</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: center;" class="{% if f1_rating.grappling > f2_rating.grappling %}adv-red{% endif %}">{{ f1_rating.grappling }}</td>
+                        <td style="text-align: center;">Борьба 🤼</td>
+                        <td style="text-align: center;" class="{% if f2_rating.grappling > f1_rating.grappling %}adv-blue{% endif %}">{{ f2_rating.grappling }}</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: center;" class="{% if f1_rating.power > f2_rating.power %}adv-red{% endif %}">{{ f1_rating.power }}</td>
+                        <td style="text-align: center;">Мощь ⚡</td>
+                        <td style="text-align: center;" class="{% if f2_rating.power > f1_rating.power %}adv-blue{% endif %}">{{ f2_rating.power }}</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: center;" class="{% if f1_rating.defense > f2_rating.defense %}adv-red{% endif %}">{{ f1_rating.defense }}</td>
+                        <td style="text-align: center;">Защита 🛡</td>
+                        <td style="text-align: center;" class="{% if f2_rating.defense > f1_rating.defense %}adv-blue{% endif %}">{{ f2_rating.defense }}</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: center;" class="{% if f1_rating.stamina > f2_rating.stamina %}adv-red{% endif %}">{{ f1_rating.stamina }}</td>
+                        <td style="text-align: center;">Кардио 🫁</td>
+                        <td style="text-align: center;" class="{% if f2_rating.stamina > f1_rating.stamina %}adv-blue{% endif %}">{{ f2_rating.stamina }}</td>
+                    </tr>
+                    {% if f1_obj and f2_obj %}
+                    <tr>
+                        <td style="text-align: center;">{{ f1_obj.height or "—" }} см</td>
+                        <td style="text-align: center;">Рост</td>
+                        <td style="text-align: center;">{{ f2_obj.height or "—" }} см</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: center;">{{ f1_obj.reach or "—" }}</td>
+                        <td style="text-align: center;">Размах рук</td>
+                        <td style="text-align: center;">{{ f2_obj.reach or "—" }}</td>
+                    </tr>
+                    <tr>
+                        <td style="text-align: center;">{{ f1_obj.stance or "—" }}</td>
+                        <td style="text-align: center;">Стойка</td>
+                        <td style="text-align: center;">{{ f2_obj.stance or "—" }}</td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </figure>
+    </article>
+</div>
+{% endif %}
+
+<!-- БЛОК 3: ИСТОРИЯ ЛИЧНЫХ ВСТРЕЧ И ОБЩИЕ СОПЕРНИКИ -->
+{% if matchup_history %}
+<article>
+    <h4>⚔️ История личных встреч ({{ matchup_history.head_to_head | length }})</h4>
+    {% if matchup_history.head_to_head %}
+    <p><small>Эти бойцы уже встречались друг с другом в октагоне:</small></p>
+    <figure>
+        <table role="grid">
+            <thead>
+                <tr>
+                    <th>Турнир</th>
+                    <th>Победитель</th>
+                    <th>Способ</th>
+                    <th style="text-align: center;">Раунд</th>
+                    <th style="text-align: center;">Время</th>
+                    <th style="text-align: center;">Статистика</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in matchup_history.head_to_head %}
+                <tr>
+                    <td>
+                        <strong>{{ h.event_name }}</strong><br>
+                        <small>{{ h.event_date }}</small>
+                    </td>
+                    <td>
+                        {% if h.result_label == 'WIN' %}
+                            <span class="badge-win">🔴 {{ prediction.fighter1_name }}</span>
+                        {% elif h.result_label == 'LOSS' %}
+                            <span class="badge-win">🔵 {{ prediction.fighter2_name }}</span>
+                        {% else %}
+                            <span class="badge-nc">🤝 Ничья / NC</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ h.method }}</td>
+                    <td style="text-align: center;">{{ h.round }}</td>
+                    <td style="text-align: center;">{{ h.time }}</td>
+                    <td style="text-align: center;">
+                        <a href="/fight/{{ h.fight_id }}" role="button" class="outline" style="padding: 4px 10px; font-size: 0.8rem;">
+                            📊 Разбор боя
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </figure>
+    {% else %}
+    <p style="margin-bottom: 0; color: #94a3b8;">Бойцы ранее не встречались друг с другом в UFC.</p>
+    {% endif %}
+</article>
+
+<article>
+    <h4>📐 Общие соперники — MMA Math ({{ matchup_history.common_opponents | length }})</h4>
+    {% if matchup_history.common_opponents %}
+    <p><small>Сравнение того, как оба бойца выступили против одних и тех же оппонентов:</small></p>
+    <figure>
+        <table role="grid">
+            <thead>
+                <tr>
+                    <th>🔴 {{ prediction.fighter1_name }}</th>
+                    <th style="text-align: center;">Общий соперник</th>
+                    <th>🔵 {{ prediction.fighter2_name }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in matchup_history.common_opponents %}
+                <tr>
+                    <!-- Как выступил Боец 1 -->
+                    <td>
+                        {% if item.f1_fight.result_label == 'WIN' %}
+                            <span class="badge-win">WIN</span>
+                        {% elif item.f1_fight.result_label == 'LOSS' %}
+                            <span class="badge-loss">LOSS</span>
+                        {% else %}
+                            <span class="badge-nc">{{ item.f1_fight.result_label }}</span>
+                        {% endif %}
+                        <small>{{ item.f1_fight.method }} (Р{{ item.f1_fight.round }})</small>
+                        <br>
+                        <a href="/fight/{{ item.f1_fight.fight_id }}" style="font-size: 0.78rem;">📊 Разбор</a>
+                    </td>
+
+                    <!-- Имя общего соперника -->
+                    <td style="text-align: center; vertical-align: middle;">
+                        <a href="/fighter/{{ item.opponent_id }}">
+                            <strong>{{ item.opponent_name }}</strong>
+                        </a>
+                    </td>
+
+                    <!-- Как выступил Боец 2 -->
+                    <td>
+                        {% if item.f2_fight.result_label == 'WIN' %}
+                            <span class="badge-win">WIN</span>
+                        {% elif item.f2_fight.result_label == 'LOSS' %}
+                            <span class="badge-loss">LOSS</span>
+                        {% else %}
+                            <span class="badge-nc">{{ item.f2_fight.result_label }}</span>
+                        {% endif %}
+                        <small>{{ item.f2_fight.method }} (Р{{ item.f2_fight.round }})</small>
+                        <br>
+                        <a href="/fight/{{ item.f2_fight.fight_id }}" style="font-size: 0.78rem;">📊 Разбор</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </figure>
+    {% else %}
+    <p style="margin-bottom: 0; color: #94a3b8;">У выбранных бойцов пока нет общих соперников в базе.</p>
+    {% endif %}
+</article>
+{% endif %}
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const probBar = document.getElementById('probBar');
+    if (probBar) {
+        const f1Prob = Number(probBar.dataset.f1Prob) || 50;
+        const f2Prob = Number(probBar.dataset.f2Prob) || 50;
+        document.getElementById('probLeft').style.width = f1Prob + '%';
+        document.getElementById('probRight').style.width = f2Prob + '%';
+    }
+
+    const matchupCanvas = document.getElementById('matchupRadarChart');
+    if (matchupCanvas) {
+        const d = matchupCanvas.dataset;
+        new Chart(matchupCanvas, {
+            type: 'radar',
+            data: {
+                labels: ['Ударка 💥', 'Борьба 🤼', 'Мощь ⚡', 'Защита 🛡', 'Кардио 🫁'],
+                datasets: [
+                    {
+                        label: d.f1Name,
+                        data: [Number(d.f1Str), Number(d.f1Grp), Number(d.f1Pwr), Number(d.f1Def), Number(d.f1Stm)],
+                        backgroundColor: 'rgba(239, 68, 68, 0.25)',
+                        borderColor: '#ef4444',
+                        pointBackgroundColor: '#ef4444',
+                        borderWidth: 2
+                    },
+                    {
+                        label: d.f2Name,
+                        data: [Number(d.f2Str), Number(d.f2Grp), Number(d.f2Pwr), Number(d.f2Def), Number(d.f2Stm)],
+                        backgroundColor: 'rgba(59, 130, 246, 0.25)',
+                        borderColor: '#3b82f6',
+                        pointBackgroundColor: '#3b82f6',
+                        borderWidth: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    r: {
+                        min: 0,
+                        max: 100,
+                        ticks: { stepSize: 20, backdropColor: 'transparent', color: '#94a3b8' },
+                        grid: { color: 'rgba(148, 163, 184, 0.2)' },
+                        angleLines: { color: 'rgba(148, 163, 184, 0.2)' },
+                        pointLabels: { color: '#e2e8f0', font: { size: 12, weight: 'bold' } }
+                    }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

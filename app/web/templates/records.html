@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% block title %}Рекорды и Рубки — FightLab{% endblock %}
+
+{% block content %}
+<style>
+    .record-value {
+        background: #ef4444;
+        color: #ffffff;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-weight: bold;
+        font-size: 0.95rem;
+    }
+    .record-value-kd {
+        background: #f59e0b;
+        color: #0f172a;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-weight: bold;
+        font-size: 0.95rem;
+    }
+    .record-value-td {
+        background: #3b82f6;
+        color: #ffffff;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-weight: bold;
+        font-size: 0.95rem;
+    }
+    .win-tag {
+        background: #16a34a;
+        color: #ffffff;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 0.7rem;
+        margin-left: 5px;
+        font-weight: bold;
+    }
+</style>
+
+<h2>🔥 Рекорды боев и Легендарные рубки</h2>
+<p>Топ самых зрелищных одиночных поединков в базе по суммарным показателям обоих бойцов за бой.</p>
+
+<!-- ТАБЛИЦА 1: САМЫЕ ЖЕСТКИЕ РУБКИ В СТОЙКЕ -->
+<article>
+    <h3>💥 Самые жесткие рубки в стойке (Топ боев по акцентированным ударам)</h3>
+    <p><small>Суммарное количество точных акцентированных ударов (Significant Strikes) на двоих за один бой:</small></p>
+    {% if sig_strikes %}
+    <figure>
+        <table role="grid">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Поединок</th>
+                    <th>Турнир</th>
+                    <th>Метод</th>
+                    <th style="text-align: center;">Ударов за бой</th>
+                    <th style="text-align: center;">Детали</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in sig_strikes %}
+                <tr>
+                    <td><strong>{{ loop.index }}</strong></td>
+                    <td>
+                        <a href="/fighter/{{ item.f1_id }}"><strong>{{ item.f1_name }}</strong></a>
+                        {% if item.winner_id == item.f1_id %}<span class="win-tag">WIN</span>{% endif %}
+                        <span style="color: #64748b; margin: 0 6px;">vs</span>
+                        <a href="/fighter/{{ item.f2_id }}"><strong>{{ item.f2_name }}</strong></a>
+                        {% if item.winner_id == item.f2_id %}<span class="win-tag">WIN</span>{% endif %}
+                    </td>
+                    <td><small>{{ item.event_name }}</small></td>
+                    <td><small>{{ item.method }} (Р{{ item.round }})</small></td>
+                    <td style="text-align: center;">
+                        <span class="record-value">{{ item.value }} 💥</span>
+                    </td>
+                    <td style="text-align: center;">
+                        <a href="/fight/{{ item.fight_id }}" role="button" class="outline" style="padding: 4px 10px; font-size: 0.8rem;">
+                            📊 Разбор
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </figure>
+    {% else %}
+    <p>Нет данных о боях.</p>
+    {% endif %}
+</article>
+
+<!-- ТАБЛИЦА 2: ГРАД НОКДАУНОВ -->
+<article>
+    <h3>⚡ Град нокдаунов (Топ боев по числу нокдаунов)</h3>
+    <p><small>Поединки с наибольшим количеством отправлений соперника в нокдаун (KD) на двоих:</small></p>
+    {% if knockdowns %}
+    <figure>
+        <table role="grid">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Поединок</th>
+                    <th>Турнир</th>
+                    <th>Метод</th>
+                    <th style="text-align: center;">Нокдаунов</th>
+                    <th style="text-align: center;">Детали</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in knockdowns %}
+                <tr>
+                    <td><strong>{{ loop.index }}</strong></td>
+                    <td>
+                        <a href="/fighter/{{ item.f1_id }}"><strong>{{ item.f1_name }}</strong></a>
+                        {% if item.winner_id == item.f1_id %}<span class="win-tag">WIN</span>{% endif %}
+                        <span style="color: #64748b; margin: 0 6px;">vs</span>
+                        <a href="/fighter/{{ item.f2_id }}"><strong>{{ item.f2_name }}</strong></a>
+                        {% if item.winner_id == item.f2_id %}<span class="win-tag">WIN</span>{% endif %}
+                    </td>
+                    <td><small>{{ item.event_name }}</small></td>
+                    <td><small>{{ item.method }} (Р{{ item.round }})</small></td>
+                    <td style="text-align: center;">
+                        <span class="record-value-kd">{{ item.value }} ⚡</span>
+                    </td>
+                    <td style="text-align: center;">
+                        <a href="/fight/{{ item.fight_id }}" role="button" class="outline" style="padding: 4px 10px; font-size: 0.8rem;">
+                            📊 Разбор
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </figure>
+    {% else %}
+    <p>Нет боев с зафиксированными нокдаунами.</p>
+    {% endif %}
+</article>
+
+<!-- ТАБЛИЦА 3: БОРЦОВСКИЕ ВОЙНЫ -->
+<article>
+    <h3>🤼 Борцовские войны (Топ боев по успешным тейкдаунам)</h3>
+    <p><small>Поединки с самым высоким количеством проведенных переводов в партер на двоих:</small></p>
+    {% if takedowns %}
+    <figure>
+        <table role="grid">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Поединок</th>
+                    <th>Турнир</th>
+                    <th>Метод</th>
+                    <th style="text-align: center;">Тейкдаунов</th>
+                    <th style="text-align: center;">Детали</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in takedowns %}
+                <tr>
+                    <td><strong>{{ loop.index }}</strong></td>
+                    <td>
+                        <a href="/fighter/{{ item.f1_id }}"><strong>{{ item.f1_name }}</strong></a>
+                        {% if item.winner_id == item.f1_id %}<span class="win-tag">WIN</span>{% endif %}
+                        <span style="color: #64748b; margin: 0 6px;">vs</span>
+                        <a href="/fighter/{{ item.f2_id }}"><strong>{{ item.f2_name }}</strong></a>
+                        {% if item.winner_id == item.f2_id %}<span class="win-tag">WIN</span>{% endif %}
+                    </td>
+                    <td><small>{{ item.event_name }}</small></td>
+                    <td><small>{{ item.method }} (Р{{ item.round }})</small></td>
+                    <td style="text-align: center;">
+                        <span class="record-value-td">{{ item.value }} 🤼</span>
+                    </td>
+                    <td style="text-align: center;">
+                        <a href="/fight/{{ item.fight_id }}" role="button" class="outline" style="padding: 4px 10px; font-size: 0.8rem;">
+                            📊 Разбор
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </figure>
+    {% else %}
+    <p>Нет боев с зафиксированными тейкдаунами.</p>
+    {% endif %}
+</article>
+{% endblock %}

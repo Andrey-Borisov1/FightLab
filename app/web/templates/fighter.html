@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}{{ rating.fighter_name }} — Аналитика FightLab{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <a href="/" role="button" class="outline" style="margin-bottom: 0;">← Назад к списку</a>
+    <a href="/predict-page?f1_id={{ fighter.id }}" role="button" class="secondary outline" style="margin-bottom: 0;">
+        🥊 Выбрать для прогноза боя
+    </a>
+</div>
+
+<h2>🥊 {{ rating.fighter_name }}</h2>
+
+<div class="grid">
+    <!-- Левая колонка: Числовые оценки (0-100) с прогресс-барами -->
+    <article class="card">
+        <h3>Аналитический профиль</h3>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <strong>Общий рейтинг (Overall):</strong>
+            <mark style="font-weight: bold; padding: 2px 10px;">{{ rating.overall }} / 100</mark>
+        </div>
+        <progress value="{{ rating.overall }}" max="100"></progress>
+
+        <hr>
+
+        <div style="margin-bottom: 14px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span>💥 <strong>Ударная техника (Striking):</strong></span>
+                <strong>{{ rating.striking }}</strong>
+            </div>
+            <progress value="{{ rating.striking }}" max="100"></progress>
+        </div>
+
+        <div style="margin-bottom: 14px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span>🤼 <strong>Борьба и контроль (Grappling):</strong></span>
+                <strong>{{ rating.grappling }}</strong>
+            </div>
+            <progress value="{{ rating.grappling }}" max="100"></progress>
+        </div>
+
+        <div style="margin-bottom: 14px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span>⚡ <strong>Нокаутирующая мощь (Power):</strong></span>
+                <strong>{{ rating.power }}</strong>
+            </div>
+            <progress value="{{ rating.power }}" max="100"></progress>
+        </div>
+
+        <div style="margin-bottom: 14px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span>🛡 <strong>Защита (Defense):</strong></span>
+                <strong>{{ rating.defense }}</strong>
+            </div>
+            <progress value="{{ rating.defense }}" max="100"></progress>
+        </div>
+
+        <div style="margin-bottom: 18px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span>🫁 <strong>Выносливость (Stamina):</strong></span>
+                <strong>{{ rating.stamina }}</strong>
+            </div>
+            <progress value="{{ rating.stamina }}" max="100"></progress>
+        </div>
+
+        <small>Оценка посчитана на основе {{ rating.total_fights }} боев в базе</small>
+    </article>
+
+    <!-- Правая колонка: Радарная паутинка навыков + Антропометрия -->
+    <article class="card">
+        <h3>🕸 Паутинка навыков и данные</h3>
+
+        <!-- Холст для Chart.js с передачей данных через data-атрибуты -->
+        <div style="max-width: 320px; margin: 0 auto 20px auto;">
+            <canvas
+                id="skillsRadarChart"
+                data-name="{{ rating.fighter_name }}"
+                data-striking="{{ rating.striking }}"
+                data-grappling="{{ rating.grappling }}"
+                data-power="{{ rating.power }}"
+                data-defense="{{ rating.defense }}"
+                data-stamina="{{ rating.stamina }}"
+            ></canvas>
+        </div>
+
+        <hr>
+
+        <!-- Компактная сетка антропометрии 2x2 под радаром -->
+        <div class="grid" style="margin-top: 15px;">
+            <div>
+                <p style="margin-bottom: 8px;"><strong>Стойка:</strong> {{ fighter.stance or 'Не указана' }}</p>
+                <p style="margin-bottom: 0;"><strong>Рост:</strong> {{ fighter.height or '-' }} см</p>
+            </div>
+            <div>
+                <p style="margin-bottom: 8px;"><strong>Размах рук:</strong> {{ fighter.reach or '-' }}</p>
+                <p style="margin-bottom: 0;"><strong>Дата рождения:</strong> {{ fighter.dob or '-' }}</p>
+            </div>
+        </div>
+    </article>
+</div>
+
+<!-- Нижний блок: История боев на всю ширину страницы -->
+<article class="card" style="margin-top: 30px;">
+    <h3>История поединков ({{ fights | length }})</h3>
+
+    {% if fights %}
+    <figure>
+        <table role="grid">
+            <thead>
+                <tr>
+                    <th scope="col">Итог</th>
+                    <th scope="col">Соперник</th>
+                    <th scope="col">Турнир</th>
+                    <th scope="col">Способ</th>
+                    <th scope="col">Раунд</th>
+                    <th scope="col">Время</th>
+                    <th>Разбор</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in fights %}
+                <tr>
+                    <td>
+                        {% if f.result_label == 'WIN' %}
+                            <span style="background-color: #2e7d32; color: #fff; padding: 4px 10px; border-radius: 4px; font-weight: bold; font-size: 0.85rem;">WIN</span>
+                        {% elif f.result_label == 'LOSS' %}
+                            <span style="background-color: #c62828; color: #fff; padding: 4px 10px; border-radius: 4px; font-weight: bold; font-size: 0.85rem;">LOSS</span>
+                        {% else %}
+                            <span style="background-color: #757575; color: #fff; padding: 4px 10px; border-radius: 4px; font-weight: bold; font-size: 0.85rem;">{{ f.result_label }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="/fighter/{{ f.opponent_id }}">
+                            <strong>{{ f.opponent_name }}</strong>
+                        </a>
+                    </td>
+                    <td>
+                        <strong>{{ f.event_name }}</strong><br>
+                        <small>{{ f.event_date }}</small>
+                    </td>
+                    <td>{{ f.method }}</td>
+                    <td>{{ f.round }}</td>
+                    <td>{{ f.time }}</td>
+                    <td>
+                        <a href="/fight/{{ f.fight_id }}" role="button" class="outline" style="padding: 4px 10px; font-size: 0.78rem; white-space: nowrap;">
+                            📊 Статистика
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </figure>
+    {% else %}
+    <p>В базе пока нет записей о прошедших боях этого спортсмена.</p>
+    {% endif %}
+</article>
+
+<!-- Подключаем Chart.js и рисуем пятиугольную паутинку навыков -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const radarCanvas = document.getElementById('skillsRadarChart');
+
+    if (radarCanvas) {
+        const stats = [
+            Number(radarCanvas.dataset.striking) || 0,
+            Number(radarCanvas.dataset.grappling) || 0,
+            Number(radarCanvas.dataset.power) || 0,
+            Number(radarCanvas.dataset.defense) || 0,
+            Number(radarCanvas.dataset.stamina) || 0
+        ];
+
+        new Chart(radarCanvas, {
+            type: 'radar',
+            data: {
+                labels: ['Ударка 💥', 'Борьба 🤼', 'Мощь ⚡', 'Защита 🛡', 'Кардио 🫁'],
+                datasets: [{
+                    label: radarCanvas.dataset.name,
+                    data: stats,
+                    backgroundColor: 'rgba(229, 57, 53, 0.25)',
+                    borderColor: '#e53935',
+                    pointBackgroundColor: '#e53935',
+                    pointBorderColor: '#ffffff',
+                    pointHoverBackgroundColor: '#ffffff',
+                    pointHoverBorderColor: '#e53935',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    r: {
+                        min: 0,
+                        max: 100,
+                        ticks: {
+                            stepSize: 20,
+                            backdropColor: 'transparent',
+                            color: '#888888'
+                        },
+                        grid: {
+                            color: 'rgba(150, 150, 150, 0.25)'
+                        },
+                        angleLines: {
+                            color: 'rgba(150, 150, 150, 0.25)'
+                        },
+                        pointLabels: {
+                            color: '#cccccc',
+                            font: {
+                                size: 13,
+                                weight: 'bold'
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}
